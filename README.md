@@ -51,20 +51,24 @@ python3 crawl-zhihu.py
 
 > ⚠️ 小红书已不让直接从 DevTools 复制 Cookie 使用，请改用下面的**浏览器扫码登录**获取 Cookie。
 
-**第一步：浏览器扫码登录获取 Cookie（推荐）**
+**方式 A：扫码 + 自动爬（最省事，你只需扫一下码）**
+
+一条命令搞定登录和爬取——脚本开浏览器让你扫码，扫完自动接着爬，全程你只动那一下扫码：
 
 ```bash
 pip install playwright && playwright install chromium   # 仅首次
-python3 crawl-xhs.py --login
+python3 crawl-xhs.py --login --keyword "电压力锅" --count 10 --comments 30
+```
+
+**方式 B：先登录、后爬取（两步）**
+
+```bash
+pip install playwright && playwright install chromium   # 仅首次
+python3 crawl-xhs.py --login                                  # 第1步：开浏览器扫码，Cookie 存到 ~/.xhs_cookie
+python3 crawl-xhs.py --keyword "谷歌投放,GMC投放,独立站投放,底层逻辑,系统投放系统" --count 10 --comments 30   # 第2步：复用 Cookie 爬取
 ```
 
 脚本会打开一个真实 Chrome 窗口，你在里面扫码 / 输密码登录小红书，登录成功后脚本自动把整包 Cookie 存到 `~/.xhs_cookie`，之后所有爬取都复用它（过期重跑 `--login` 即可）。
-
-**第二步：开始爬取**
-
-```bash
-python3 crawl-xhs.py --keyword "谷歌投放,GMC投放,独立站投放,底层逻辑,系统投放系统" --count 10 --comments 30
-```
 
 **非交互模式（适合定时任务 / 脚本调用）：**
 

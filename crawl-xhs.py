@@ -488,16 +488,20 @@ def main():
         ok = run_selftest()
         sys.exit(0 if ok else 1)
 
+    # Cookie 获取：--login 开浏览器扫码；若同时带了 --keyword，扫完直接开爬（你只需扫码）
     if args.login:
         cookie = browser_login(headless=args.headless)
-        print("\n✅ 登录完成！现在可以正常运行爬虫，例如：")
-        print("   python3 crawl-xhs.py --keyword 谷歌投放,GMC投放,独立站投放,底层逻辑,系统投放系统")
-        sys.exit(0)
+        print("\n✅ 登录完成，Cookie 已保存。")
+        if not args.keyword:
+            print("接下来可以正常爬，例如：")
+            print("   python3 crawl-xhs.py --keyword 电压力锅 --count 10 --comments 30")
+            sys.exit(0)
+        print("🔄 扫码成功，马上开始爬取...")
+
+    else:
+        cookie = args.cookie or get_cookie_from_cache_or_input()
 
     print_banner()
-
-    # Cookie
-    cookie = args.cookie or get_cookie_from_cache_or_input()
 
     # 参数（非交互优先，否则交互）
     if args.keyword:
