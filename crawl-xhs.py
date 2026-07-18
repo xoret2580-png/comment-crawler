@@ -86,6 +86,72 @@ def get_cookie_from_cache_or_input():
     return cookie
 
 
+def cookies_to_header(cookies):
+    """把 Playwright 的 cookie 列表转换成 Spider_XHS 需要的 `Cookie` 头字符串。"""
+    parts = []
+    for c in cookies or []:
+        name = c.get("name")
+        value = c.get("value", "")
+        if name is None:
+            continue
+        parts.append(f"{name}={value}")
+    return "; ".join(parts)
+
+
+def browser_login(headless=False, timeout=180, save_path=COOKIE_CACHE):
+    """用 Playwright 打开真实浏览器，让用户登录小红书，登录后抓取整包 Cookie 并保存。
+
+    返回 Cookie 头字符串（Spider_XHS 可直接使用）。
+    """
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("❌ 未安装 Playwright。请先执行：")
+        print("   pip install playwright && playwright install chromium")
+        sys.exit(1)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=headless)
+        context = browser.new_context(
+            user_agent=(
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/124.0.0.0 Safari/537.36"
+            ),
+            locale="zh-CN",
+        )
+        page = context.new_page()
+        print("🌐 正在打开小红书登录页...")
+        page.goto("https://www.xiaohongshu.com", wait_until="domcontentloaded")
+        print("🔑 请在浏览器中登录（扫码 或 账号密码）。登录成功后会自动继续。")
+        logged_in = False
+        for _ in range(max(1, timeout // 2)):
+            try:
+                if any(c.get("name") == "web_session" for c in context.cookies()):
+                    logged_in = True
+                    break
+            except Exception:
+                pass
+            time.sleep(2)
+        if not logged_in:
+            print("⚠ 等待登录超时，将尝试抓取当前已有的 Cookie（可能不完整）。")
+        cookies = context.cookies()
+        cookie_str = cookies_to_header(cookies)
+        browser.close()
+
+    if not cookie_str:
+        print("❌ 未抓到任何 Cookie，登录可能未完成。")
+        sys.exit(1)
+
+    try:
+        with open(save_path, "w", encoding="utf-8") as f:
+            f.write(cookie_str)
+        print(f"✅ 已保存 Cookie 到 {save_path}（{len(cookies)} 条）")
+    except Exception as e:
+        print(f"⚠ 保存 Cookie 失败: {e}")
+    return cookie_str
+
+
 # --------------------------------------------------------------------------- #
 # Spider_XHS 引导（首次自动 clone + 安装依赖）
 # --------------------------------------------------------------------------- #
@@ -377,6 +443,18 @@ def run_selftest():
         print(f"  ✅ 笔记 {len(notes)} 篇, 评论 {len(comments)} 条（含二级 {len(subs)} 条）")
         print(f"  ✅ 每条评论均含 content / ip_location（可视化兼容）")
         print(f"  ✅ 每篇评论数上限生效（3×2=6）")
+
+        # 5) Cookie 序列化与存取（无需浏览器）
+        fake = [{"name": "web_session", "value": "abc123"}, {"name": "a1", "value": "xyz=1"}]
+        hdr = cookies_to_header(fake)
+        assert hdr == "web_session=abc123; a1=xyz=1", f"Cookie 序列化错误: {hdr}"
+        tmpc = os.path.join(out, "cookie_test.txt")
+        with open(tmpc, "w", encoding="utf-8") as f:
+            f.write(hdr)
+        with open(tmpc, encoding="utf-8") as f:
+            assert f.read() == hdr, "Cookie 存取异常"
+        print(f"  ✅ Cookie 序列化与存取（{hdr}）")
+
         print("🎉 自测全部通过")
         return True
     except AssertionError as e:
@@ -398,6 +476,8 @@ def build_arg_parser():
     p.add_argument("--out-dir", default=OUTPUT_DIR, help="输出目录（默认 ~/Documents/bili-crawler/data/xhs）")
     p.add_argument("--no-bootstrap", action="store_true", help="禁用 Spider_XHS 自动安装")
     p.add_argument("--selftest", action="store_true", help="运行离线自测并退出")
+    p.add_argument("--login", action="store_true", help="用浏览器扫码/登录获取 Cookie 并保存")
+    p.add_argument("--headless", action="store_true", help="--login 时使用无头浏览器（扫码需可见窗口，一般不用）")
     return p
 
 
@@ -407,6 +487,12 @@ def main():
     if args.selftest:
         ok = run_selftest()
         sys.exit(0 if ok else 1)
+
+    if args.login:
+        cookie = browser_login(headless=args.headless)
+        print("\n✅ 登录完成！现在可以正常运行爬虫，例如：")
+        print("   python3 crawl-xhs.py --keyword 谷歌投放,GMC投放,独立站投放,底层逻辑,系统投放系统")
+        sys.exit(0)
 
     print_banner()
 

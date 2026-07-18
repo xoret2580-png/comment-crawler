@@ -47,22 +47,32 @@ python3 crawl-zhihu.py
 
 ### 小红书爬虫
 
-基于 [Spider_XHS](https://github.com/cv-cat/Spider_XHS) 的 Web API 封装，**不需要浏览器，只需要 Cookie**。首次运行会自动 `git clone` 并安装其依赖。
+基于 [Spider_XHS](https://github.com/cv-cat/Spider_XHS) 的 Web API 封装。首次运行会自动 `git clone` 并安装其依赖。
+
+> ⚠️ 小红书已不让直接从 DevTools 复制 Cookie 使用，请改用下面的**浏览器扫码登录**获取 Cookie。
+
+**第一步：浏览器扫码登录获取 Cookie（推荐）**
 
 ```bash
-python3 crawl-xhs.py
+pip install playwright && playwright install chromium   # 仅首次
+python3 crawl-xhs.py --login
 ```
 
-**首次使用需要手动获取 Cookie：**
-1. 打开 Chrome，登录 https://www.xiaohongshu.com
-2. F12 → 应用(Application) → Cookie → 复制所有 Cookie 字符串
-3. 按脚本提示粘贴（会自动缓存到 `~/.xhs_cookie`，下次可复用）
+脚本会打开一个真实 Chrome 窗口，你在里面扫码 / 输密码登录小红书，登录成功后脚本自动把整包 Cookie 存到 `~/.xhs_cookie`，之后所有爬取都复用它（过期重跑 `--login` 即可）。
+
+**第二步：开始爬取**
+
+```bash
+python3 crawl-xhs.py --keyword "谷歌投放,GMC投放,独立站投放,底层逻辑,系统投放系统" --count 10 --comments 30
+```
 
 **非交互模式（适合定时任务 / 脚本调用）：**
 
 ```bash
 python3 crawl-xhs.py --keyword "考研,护肤" --count 10 --comments 30 --cookie "你的cookie"
 ```
+
+> 手动复制 Cookie 的方式仍然可用（`--cookie` 或交互粘贴），但如前所述，新版小红书多半会拒绝，建议优先用 `--login`。
 
 **输出文件**（保存到 `~/Documents/bili-crawler/data/xhs/`）：
 - `{关键词}_{日期}_notes.jsonl` — 笔记元数据（标题、描述、作者、点赞、IP 属地等）
