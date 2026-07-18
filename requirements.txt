@@ -1,0 +1,4 @@
+openai-whisper
+yt-dlp
+imageio-ffmpeg
+playwright
